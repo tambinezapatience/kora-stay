@@ -140,7 +140,7 @@ The Django Ninja OpenAPI documentation is available at `http://localhost:8000/ap
 Run the current service tests inside the application containers:
 
 ```bash
-docker compose exec backend pytest
+docker compose exec -e DJANGO_SETTINGS_MODULE=config.settings.test backend pytest
 docker compose exec ai_service pytest
 ```
 
@@ -148,10 +148,27 @@ Python dependencies are pinned in `backend/requirements/` and `ai_service/requir
 
 ## Current Phase 1 boundary
 
-The custom email-based user, Argon2id password hashing, session login/logout, password changes, CSRF enforcement, staff TOTP enrollment and encrypted MFA secrets are implemented. Hotels, branches, memberships, branch restrictions, roles, permissions, membership role assignments and append-oriented audit events are now modeled. Request tenant context is session-derived from an active hotel membership; tenant data is protected by PostgreSQL RLS and cross-tenant foreign relationships are blocked by database triggers.
+Phase 1 identity and tenant foundation plus Phase 2 room-management Milestone 1 are implemented. Hotels, branches, memberships, branch restrictions, roles, permissions, membership role assignments, audit events, room types and rooms have tenant-scoped models. Request tenant context derives from active membership and is transaction-local. Tenant data is protected by PostgreSQL RLS and cross-tenant foreign relationships are blocked by database triggers.
 
 Verify tenant isolation with:
 
 ```bash
 ./infrastructure/scripts/test-tenant-isolation.sh
 ```
+
+## Room management (Phase 2, Milestone 1)
+
+Room types and physical rooms use the active membership’s hotel; callers cannot set the hotel ID in write payloads. Room/room-type operations require their separate RBAC capabilities (`room.view`, `room.manage`, `room_type.view`, `room_type.manage`). `GET /api/memberships/active/{hotel_id}` sets the active hotel only after verifying membership. Branch-restricted memberships can access only their explicitly allowed branches.
+
+Endpoints:
+
+- `GET /api/room-types?limit=100&offset=0`
+- `POST /api/room-types`
+- `GET /api/room-types/{id}`
+- `PATCH /api/room-types/{id}` (set `is_active=false` to deactivate)
+- `GET /api/rooms?branch_id={id}&limit=100&offset=0`
+- `POST /api/rooms`
+- `GET /api/rooms/{id}`
+- `PATCH /api/rooms/{id}`
+
+Room operational state and housekeeping state remain separate. The response’s `availability_status` is derived: a room must be operationally active and housekeeping-ready/inspected to report available. Reservation occupancy is not implemented yet.

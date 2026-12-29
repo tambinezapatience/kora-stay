@@ -14,11 +14,7 @@ from apps.accounts.models import MFADevice, User
 from apps.accounts.services import authenticated_user, verify_login_mfa
 
 @pytest.fixture(autouse=True)
-def no_tenant_db_context(monkeypatch):
-    monkeypatch.setattr(
-        "apps.access_control.middleware.clear_tenant_context",
-        lambda: None,
-    )
+def isolate_login_audit(monkeypatch):
     monkeypatch.setattr(
         "apps.accounts.services.record_audit",
         lambda **kwargs: None,

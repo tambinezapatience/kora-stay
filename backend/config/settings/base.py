@@ -35,6 +35,7 @@ INSTALLED_APPS = [
     "apps.memberships.apps.MembershipsConfig",
     "apps.access_control.apps.AccessControlConfig",
     "apps.audit.apps.AuditConfig",
+    "apps.rooms.apps.RoomsConfig",
 ]
 
 AUTH_USER_MODEL = "accounts.User"
@@ -74,7 +75,6 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
-    "apps.access_control.middleware.TenantContextMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -90,6 +90,7 @@ DATABASES = {
         "HOST": os.environ.get("DATABASE_HOST", "localhost"),
         "PORT": os.environ.get("DATABASE_PORT", "5432"),
         "CONN_MAX_AGE": 0,
+        "ATOMIC_REQUESTS": True,
         "OPTIONS": {"connect_timeout": 5},
     }
 }
@@ -118,7 +119,6 @@ USE_I18N = True
 USE_TZ = True
 STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
-ATOMIC_REQUESTS = True
 
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
