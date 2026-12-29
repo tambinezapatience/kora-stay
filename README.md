@@ -49,6 +49,12 @@ kora-stay/
 
    In shared or production environments, generate strong random secrets and keep them in a secret manager.
 
+   Generate the MFA encryption key independently:
+
+   ```bash
+   python3 -c 'import base64,secrets; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())'
+   ```
+
 3. Start PostgreSQL and Redis:
 
    ```bash
@@ -86,6 +92,28 @@ The PostgreSQL initializer creates:
 - `kora_migrate`: a migration role for schema and RLS migration work.
 - `kora_app`: a non-superuser runtime role. Django application processes must use this role and must not use `postgres`.
 
+Run schema migrations through the separate migration role:
+
+```bash
+docker compose --profile migrations run --rm migrate
+```
+
+Create the initial privileged account from the command line:
+
+```bash
+docker compose exec backend python manage.py createsuperuser
+```
+
+There is no public account-registration endpoint or Django admin login. Staff MFA is required before protected API operations are available.
+
+Default privileges grant the runtime role DML access to tables and sequences created by the migration role, but not schema ownership or DDL rights.
+
+## Authentication foundation
+
+The Django user model authenticates by normalized email and uses Argon2id for new password hashes. Session-based login, logout, current-user and password-change endpoints are available under `/api/auth/`. The `GET /api/auth/csrf` endpoint returns a CSRF token for browser clients; unsafe API methods require it.
+
+Privileged staff accounts are required to enroll TOTP MFA. MFA secrets are encrypted at rest using the independently generated `MFA_ENCRYPTION_KEY`. Recovery codes are not implemented yet; use an owner-managed recovery process until that workflow is added.
+
 PostgreSQL and Redis ports are published only on `127.0.0.1` for local development.
 
 ## Application foundation
@@ -120,4 +148,10 @@ Python dependencies are pinned in `backend/requirements/` and `ai_service/requir
 
 ## Current Phase 1 boundary
 
-The application and dependency health foundation is in place. Identity, custom user model, MFA, hotel/branch/membership models, RBAC, request-scoped tenant context, RLS policies and audit records are not complete yet. The runtime PostgreSQL roles are prepared, but RLS cannot be considered effective until tenant-owned tables and policies are implemented and tested with `kora_app`.
+The custom email-based user, Argon2id password hashing, session login/logout, password changes, CSRF enforcement, staff TOTP enrollment and encrypted MFA secrets are implemented. Hotels, branches, memberships, branch restrictions, roles, permissions, membership role assignments and append-oriented audit events are now modeled. Request tenant context is session-derived from an active hotel membership; tenant data is protected by PostgreSQL RLS and cross-tenant foreign relationships are blocked by database triggers.
+
+Verify tenant isolation with:
+
+```bash
+./infrastructure/scripts/test-tenant-isolation.sh
+```
